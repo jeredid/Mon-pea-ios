@@ -8,12 +8,12 @@ import SwiftUI
     }
 }
 
-enum Onglet: Hashable { case accueil, watchlist, patrimoine, budget, ajouter }
+enum Onglet: String, Hashable { case accueil, watchlist, patrimoine, budget, ajouter }
 
 struct RootView: View {
     @Environment(Store.self) private var store
     @Environment(\.scenePhase) private var phase
-    @State private var tab = Onglet.accueil
+    @State private var tab = Onglet(rawValue: UserDefaults.standard.string(forKey: "onglet") ?? "") ?? .accueil // réglable au lancement, pour les captures
     var body: some View {
         // Barre native : c'est iOS qui dessine le Liquid Glass. Le rôle « search » donne le rond séparé, ici le « + ».
         TabView(selection: $tab) {

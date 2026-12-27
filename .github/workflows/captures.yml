@@ -1,0 +1,40 @@
+name: Captures d'écran
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+concurrency: { group: captures, cancel-in-progress: true }
+# Écrit seulement sur la branche « captures »
+permissions: { contents: write }
+jobs:
+  captures:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compilation pour le simulateur
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild -project MonPEA.xcodeproj -scheme MonPEA -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build build > build.log 2>&1 || { grep "error:" build.log | sort -u | head | sed 's/^/::error::/'; exit 1; }
+      - name: Captures
+        run: |
+          mkdir out; python3 Tests/nas.py & 
+          xcrun simctl boot "iPhone 17 Pro"; xcrun simctl bootstatus "iPhone 17 Pro" -b
+          xcrun simctl status_bar booted override --time 9:41 || true
+          xcrun simctl install booted build/Build/Products/Debug-iphonesimulator/MonPEA.app
+          C() { xcrun simctl ui booted appearance $2; xcrun simctl terminate booted fr.monpea.app || true; sleep 1
+                xcrun simctl launch booted fr.monpea.app -adresseMaison http://127.0.0.1:8099 -AppleLanguages "(fr)" -AppleLocale fr_FR "${@:3}"; sleep $W
+                xcrun simctl io booted screenshot out/$1.png; }
+          W=35; C chauffe dark; W=9
+          C accueil-sombre dark -volet NO; C accueil-clair light -volet NO
+          C actifs-sombre dark -volet YES; C actifs-clair light -volet YES
+          C budget-sombre dark -onglet budget; C ajouter-clair light -onglet ajouter
+          C sans-nas dark -adresseMaison http://127.0.0.1:1
+          xcrun simctl spawn booted launchctl list | grep monpea || echo "::warning::app arrêtée"
+          ls ~/Library/Logs/DiagnosticReports | grep MonPEA | sed 's/^/::warning::plantage /' || true
+          rm out/chauffe.png; sips -Z 1300 out/*.png > /dev/null
+      - name: Envoi sur la branche captures
+        run: |
+          cd out; git init -q -b captures; git add .
+          git -c user.name=captures -c user.email=noreply@github.com commit -qm "Captures de ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" captures
