@@ -27,7 +27,7 @@ struct HomeView: View {
                 } else { ProgressView().padding(.top, 160) }
             }
             .background { Fond() }
-            .navigationTitle("Mon PEA")
+            .navigationTitle("Mon PEA").toolbarTitleDisplayMode(.inlineLarge)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {

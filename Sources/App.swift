@@ -4,7 +4,7 @@ import SwiftUI
     @State private var store = Store()
     @State private var web = WebHost()
     var body: some Scene {
-        WindowGroup { RootView().environment(store).environment(web) }
+        WindowGroup { RootView().environment(store).environment(web).tint(Color.curve) }
     }
 }
 
