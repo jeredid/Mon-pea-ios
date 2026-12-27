@@ -1,0 +1,31 @@
+name: Fabriquer l'app
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: Projet Xcode
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild -version
+      - name: Compilation
+        run: |
+          set -o pipefail
+          xcodebuild -project MonPEA.xcodeproj -scheme MonPEA -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tee build.log | grep -E "error:|warning:|BUILD" 
+      - name: Fichier IPA
+        run: |
+          mkdir -p ipa/Payload
+          cp -R build/Build/Products/Release-iphoneos/MonPEA.app ipa/Payload/
+          cd ipa && zip -qry ../MonPEA.ipa Payload
+      - uses: actions/upload-artifact@v7
+        with: { name: MonPEA, path: MonPEA.ipa, if-no-files-found: error }
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with: { name: journal, path: build.log }
